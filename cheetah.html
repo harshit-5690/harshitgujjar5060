@@ -30,6 +30,8 @@ body{
   transition:background .3s;
 }
 body.working{background:radial-gradient(700px 460px at 50% 0%,rgba(182,255,46,.28),transparent 65%),var(--bg)}
+body.awake{background:radial-gradient(760px 500px at 50% -4%,rgba(182,255,46,.38),transparent 66%),
+  radial-gradient(620px 420px at 100% 100%,rgba(34,230,255,.22),transparent 62%),var(--bg)}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
@@ -71,16 +73,37 @@ body.listening #micBtn::before{animation:ring 1.5s ease-out infinite}
 body.listening #micBtn::after{animation:ring 1.5s .75s ease-out infinite}
 body.speaking #micBtn{box-shadow:0 0 0 3px var(--lime),0 0 52px rgba(182,255,46,.55),inset 0 0 50px rgba(182,255,46,.25)}
 body.speaking #micBtn svg{fill:var(--lime)}
+body.awake #micBtn{transform:scale(1.04);box-shadow:0 0 0 4px var(--lime),0 0 76px rgba(182,255,46,.85),inset 0 0 58px rgba(182,255,46,.38)}
+body.awake #micBtn svg{fill:var(--lime);filter:drop-shadow(0 0 16px rgba(182,255,46,.95))}
+body.awake .pill{border-color:var(--lime);color:#eaffb0;box-shadow:0 0 22px rgba(182,255,46,.35)}
+body.awake .dot{background:var(--lime)}
 @keyframes ring{0%{transform:scale(.93);opacity:.95}100%{transform:scale(1.3);opacity:0}}
-#micLabel{font-family:"Baloo 2",sans-serif;font-size:1.35rem;font-weight:800;margin-top:12px;text-align:center}
-#micSub{color:var(--muted);text-align:center;font-size:1.02rem;margin-top:2px;min-height:1.5em}
+#micLabel{font-family:"Baloo 2",sans-serif;font-size:clamp(1.55rem,6.8vw,2.1rem);font-weight:800;
+  margin-top:14px;text-align:center;line-height:1.15;min-height:2.3em;display:flex;align-items:center}
+body.awake #micLabel{color:var(--lime);text-shadow:0 0 20px rgba(182,255,46,.65)}
+#micSub{color:var(--muted);text-align:center;font-size:1.08rem;font-weight:600;margin-top:2px;min-height:1.5em}
 
 /* big heard / bot text */
-.heard{margin-top:12px;background:rgba(17,23,43,.88);border:1px solid var(--line);border-radius:18px;padding:10px 16px}
-.heard .who{font-size:.8rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--cyan)}
+.heard{margin-top:12px;background:rgba(17,23,43,.88);border:1px solid var(--line);border-radius:18px;padding:12px 16px}
+body.awake #heardCard{border-color:var(--lime);box-shadow:0 0 30px rgba(182,255,46,.35)}
+.heard .who{font-size:.85rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--cyan)}
 .heard.bot .who{color:var(--lime)}
-.heard p{margin:2px 0 0;font-size:1.28rem;font-weight:600;line-height:1.28;overflow-wrap:anywhere}
-.heard .interim{color:var(--muted);font-style:italic;font-size:1.2rem}
+.heard p{margin:3px 0 0;font-size:clamp(1.5rem,6.4vw,2.05rem);font-weight:700;line-height:1.22;overflow-wrap:anywhere}
+.heard.bot p{font-size:clamp(1.35rem,5.6vw,1.75rem)}
+.heard .interim{color:var(--amber);font-size:1.08rem;font-weight:800;min-height:1.35em}
+.heard .interim:empty{display:none}
+
+/* mic permission — bada, saaf hal */
+#permBox{margin-top:14px;background:rgba(255,196,46,.13);border:3px solid var(--amber);border-radius:20px;padding:16px}
+#permBox[hidden]{display:none}
+#permBox h2{font-family:"Baloo 2",sans-serif;font-size:clamp(1.65rem,7vw,2.2rem);line-height:1.1;margin:0;color:#ffe9a8}
+#permBox ol{margin:12px 0 0;padding-left:1.35em;font-size:clamp(1.25rem,5.6vw,1.55rem);font-weight:800;line-height:1.35}
+#permBox li{margin:5px 0}
+#permBox .perm-note{color:#ffe9a8;font-size:1.05rem;font-weight:600;line-height:1.4;margin:12px 0 0}
+#permBtn{width:100%;margin-top:14px;border:none;border-radius:16px;padding:17px;min-height:64px;
+  background:var(--lime);color:#0a1400;font-family:"Baloo 2",sans-serif;font-size:1.45rem;font-weight:800;
+  box-shadow:0 0 28px rgba(182,255,46,.4)}
+#permBtn:active{transform:scale(.98)}
 #actionSlot:empty{display:none}
 .big-action{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:14px;
   background:var(--lime);color:#0a1400;font-weight:800;font-size:1.35rem;text-decoration:none;
@@ -113,7 +136,8 @@ body.speaking #micBtn svg{fill:var(--lime)}
   #micBtn{width:168px;height:168px}
   .big{min-height:78px;font-size:1.3rem;padding:14px 8px}
   h1{font-size:2.5rem}
-  .heard p{font-size:1.25rem}
+  .heard p{font-size:1.45rem}
+  .heard.bot p{font-size:1.3rem}
 }
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
@@ -129,19 +153,29 @@ body.speaking #micBtn svg{fill:var(--lime)}
   </div>
 
   <h1>HELLO CHEETAH</h1>
-  <p class="tag">Mic dabao, bolo — <b>kaam ho jayega.</b></p>
+  <p class="tag">Mic dabao, <b>“Hello Cheetah”</b> bolo — kaam ho jayega.</p>
 
   <div class="mic-zone">
     <button id="micBtn" type="button" aria-label="Mic ON ya OFF karo">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-5A3.5 3.5 0 0 0 12 3a3.5 3.5 0 0 0-3.5 3.5v5A3.5 3.5 0 0 0 12 15Zm6.5-3.5a6.5 6.5 0 0 1-13 0H3.6a8.4 8.4 0 0 0 7.4 8.33V22h2v-2.17a8.4 8.4 0 0 0 7.4-8.33h-1.9Z"/></svg>
     </button>
-    <div id="micLabel">Mic dabao, phir bolo</div>
-    <div id="micSub">Jaise: “Hello Cheetah, gaana bajao”</div>
+    <div id="micLabel">Pehle mic dabao, phir bolo</div>
+    <div id="micSub">Phir bolo: “Hello Cheetah, gaana bajao”</div>
   </div>
 
-  <div class="heard">
-    <span class="who">Tumne bola</span>
-    <p id="heardText">—</p>
+  <section id="permBox" hidden aria-live="polite">
+    <h2>🎙️ Mic permission chahiye</h2>
+    <ol>
+      <li>Upar wala bada mic dabao</li>
+      <li>Chrome <b>Allow</b> poochhe to <b>Allow</b> dabao</li>
+    </ol>
+    <p class="perm-note" id="permStep3">Allow na aaye to address bar ke 🔒 icon ko dabao → Permissions → Microphone → Allow karo. Phir mic dabao.</p>
+    <button id="permBtn" type="button">🎙️ Mic dabao — Allow karo</button>
+  </section>
+
+  <div class="heard" id="heardCard">
+    <span class="who">Tumne bola — awaaz yahan dikhegi</span>
+    <p id="heardText">Bolo, yahan bada-bada dikhega</p>
     <p class="interim" id="interimText" aria-live="polite"></p>
   </div>
   <div class="heard bot" style="margin-top:12px">
@@ -172,11 +206,13 @@ body.speaking #micBtn svg{fill:var(--lime)}
 var $=function(id){return document.getElementById(id)};
 var heardText=$("heardText"),interimText=$("interimText"),botText=$("botText"),
     actionSlot=$("actionSlot"),micBtn=$("micBtn"),micState=$("micState"),
-    micLabel=$("micLabel"),micSub=$("micSub"),chupBtn=$("chupBtn");
+    micLabel=$("micLabel"),micSub=$("micSub"),chupBtn=$("chupBtn"),
+    permBox=$("permBox"),permBtn=$("permBtn"),permStep3=$("permStep3");
 
 /* ============ haalat (state) ============ */
 var pending=null;            /* "song" | "chat" | "insta" | "wa" — agla jawab kis kaam ka hai */
 var wantListening=false,recActive=false,speaking=false;
+var awake=false,awakeTimer=null,permissionBlocked=false;
 var langTry="hi-IN",noSpeechCount=0,errorSpoken={};
 var lastSpoken="",lastSpokenAt=0,lastFinal="",lastFinalAt=0;
 var jokeIdx=0,shayariIdx=0,userName="Harshit";
@@ -214,15 +250,17 @@ function speak(text){
     var v=pickVoice();if(v)u.voice=v;
     speaking=true;document.body.classList.add("speaking");
     pauseRecognition();
-    var done=false;
+    var done=false,watchdog=null;
     function finish(){
       if(done)return;done=true;
+      if(watchdog)clearTimeout(watchdog);
       speaking=false;document.body.classList.remove("speaking");
       resumeListeningSoon();
     }
     u.onend=finish;u.onerror=finish;
     speechSynthesis.speak(u);
-    setTimeout(function(){if(speaking&&!speechSynthesis.speaking)finish();},Math.max(3500,text.length*220));
+    /* onend na aaye to bhi mic atke nahi — "Haan bhai" ke baad turant sunna shuru */
+    watchdog=setTimeout(finish,Math.min(9000,Math.max(2200,text.length*150+900)));
   }catch(e){speaking=false;document.body.classList.remove("speaking");resumeListeningSoon();}
 }
 function chup(){
@@ -273,10 +311,27 @@ var rec=null,restartTimer=null,micGranted=false;
 
 function updateMicUI(){
   document.body.classList.toggle("listening",wantListening);
-  micState.textContent=wantListening?(recActive?"MIC ON — sun raha hun":"MIC ON — chalu ho raha hai"):"MIC OFF";
-  micLabel.textContent=wantListening?"Sun raha hun bhai… bolo 🎙️":"Mic dabao, phir bolo";
-  if(wantListening&&!pending)micSub.textContent="“Hello Cheetah, gaana bajao” — bas itna bolo.";
-  if(!wantListening)micSub.textContent="Jaise: “Hello Cheetah, gaana bajao”";
+  document.body.classList.toggle("awake",awake);
+  if(permissionBlocked&&!wantListening){
+    micState.textContent="MIC BAND — permission chahiye";
+    micLabel.textContent="🎙️ Mic permission chahiye";
+    return;
+  }
+  micState.textContent=wantListening?(awake?"CHEETAH ACTIVE ✅":recActive?"MIC ON — sun raha hun":"MIC ON — chalu ho raha hai"):"MIC OFF";
+  micLabel.textContent=!wantListening?"Pehle mic dabao, phir bolo":
+    awake?"✅ Cheetah active hai — bolo bhai":
+    recActive?"🎙️ Sun raha hun — bolo “Hello Cheetah”":"Mic chalu kar raha hun…";
+}
+function showPermissionHelp(announce){
+  permissionBlocked=true;awake=false;wantListening=false;recActive=false;
+  permBox.hidden=false;
+  botText.textContent=pendingQuestion()+"Mic dabao, phir Allow dabao bhai.";
+  micSub.textContent="Neeche wale 2 step karo, bas.";
+  updateMicUI();
+  if(announce)speakErrorOnce("perm","Mic dabao, phir Allow dabao bhai.");
+}
+function hidePermissionHelp(){
+  permissionBlocked=false;permBox.hidden=true;
 }
 function scheduleRestart(ms){
   clearTimeout(restartTimer);
@@ -284,21 +339,40 @@ function scheduleRestart(ms){
     if(wantListening&&!speaking&&!recActive)startRecognition();
   },ms||300);
 }
-function resumeListeningSoon(){if(wantListening)scheduleRestart(350);}
+function resumeListeningSoon(){if(wantListening)scheduleRestart(180);}
 function pauseRecognition(){
   if(rec&&recActive){try{rec.stop();}catch(e){}recActive=false;}
+}
+function bestTranscript(result){
+  var alts=[],j,t;
+  for(j=0;j<result.length;j++){
+    t=((result[j]&&result[j].transcript)||"").trim();
+    if(t)alts.push(t);
+  }
+  /* kisi bhi roop mein naam aaya ho to wahi wala chun lo */
+  for(j=0;j<alts.length;j++)if(parseWake(alts[j]).found)return alts[j];
+  return alts[0]||"";
 }
 function startRecognition(){
   if(!SR||recActive||speaking||!wantListening)return;
   try{
     if(!rec){
       rec=new SR();
-      rec.interimResults=true;rec.maxAlternatives=1;rec.continuous=false;
-      rec.onstart=function(){recActive=true;updateMicUI();};
+      rec.interimResults=true;rec.maxAlternatives=5;rec.continuous=false;
+      rec.onstart=function(){
+        recActive=true;hidePermissionHelp();updateMicUI();
+        if(!pending&&!awake)micSub.textContent="Bina naam ke bhi chalega — “gaana bajao” bolo.";
+      };
+      rec.onaudiostart=function(){
+        recActive=true;hidePermissionHelp();updateMicUI();
+      };
+      rec.onspeechstart=function(){interimText.textContent="● Awaaz aa rahi hai…";};
+      rec.onspeechend=function(){interimText.textContent="Samajh raha hun…";};
       rec.onresult=function(ev){
+        if(speaking||!wantListening)return;
         var interim="";
         for(var i=ev.resultIndex;i<ev.results.length;i++){
-          var r=ev.results[i],t=(r[0].transcript||"").trim();
+          var r=ev.results[i],t=bestTranscript(r);
           if(r.isFinal){
             if(!t)continue;
             var now=Date.now();
@@ -308,12 +382,17 @@ function startRecognition(){
             handleCommand(t);
           }else interim+=t+" ";
         }
-        if(interim)interimText.textContent=interim.trim()+"…";
+        if(interim){
+          interim=interim.trim();
+          heardText.textContent=interim;
+          interimText.textContent="● Sun raha hun…";
+          if(parseWake(interim).found)activateCheetah();
+        }
       };
       rec.onerror=function(ev){recActive=false;onRecError(ev.error);};
       rec.onend=function(){
         recActive=false;updateMicUI();
-        if(wantListening&&!speaking)scheduleRestart(300);
+        if(wantListening&&!speaking)scheduleRestart(180);
       };
     }
     rec.lang=langTry;
@@ -331,71 +410,121 @@ function pendingQuestion(){
 function onRecError(err){
   if(!wantListening)return;
   if(err==="not-allowed"||err==="service-not-allowed"){
-    wantListening=false;micGranted=false;updateMicUI();
-    botText.textContent=pendingQuestion()+"Mic permission band hai — 🔒 dabao → Permissions → Microphone → Allow. Ya neeche likh do.";
-    if(!pending)speakErrorOnce("perm","Mic permission band hai bhai. Upar lock wale nishan se allow kar do.");
+    micGranted=false;
+    showPermissionHelp(true);
     return;
   }
   if(err==="audio-capture"){
-    wantListening=false;updateMicUI();
+    wantListening=false;awake=false;updateMicUI();
     botText.textContent="Mic nahi mil raha bhai. Dusra app mic use kar raha ho to use band karke phir mic dabao.";
+    micSub.textContent="Phir mic dabao bhai.";
     speakErrorOnce("audio","Mic nahi mil raha bhai.");
     return;
   }
-  /* no-speech / network / language — bhasha badal kar khud dobara try */
-  langTry=(langTry==="hi-IN")?"en-IN":"hi-IN";
+  if(err==="language-not-supported"){
+    langTry=(langTry==="hi-IN")?"en-IN":"hi-IN";
+    micSub.textContent="Dobara sun raha hun — bolo bhai…";
+    scheduleRestart(500);
+    return;
+  }
+  /* chup rehne par bhasha nahi badalte — Hindi naam har baar ek jaise pakdega */
   if(err==="no-speech"){
     noSpeechCount++;
-    micSub.textContent="Awaaz nahi aayi — dobara sun raha hun, bolo bhai…";
+    interimText.textContent="Awaaz nahi aayi — dobara bolo…";
+    micSub.textContent="Sun raha hun — “Hello Cheetah” bolo.";
     if(noSpeechCount===3)speakErrorOnce("nospeech","Bhai, awaaz nahi aa rahi. Thoda paas se bolo.");
   }else if(err==="network"){
+    interimText.textContent="Net slow hai — dobara try kar raha hun…";
     micSub.textContent="Net slow hai — dobara try kar raha hun…";
     speakErrorOnce("network","Net slow hai bhai, dobara try kar raha hun.");
-  }else{
+  }else if(err!=="aborted"){
     micSub.textContent="Dobara sun raha hun…";
   }
-  scheduleRestart(600);
+  scheduleRestart(450);
 }
 function startListening(){
   if(!SR){
     botText.textContent="Is browser mein mic wala system nahi hai bhai. Chrome mein kholo, ya neeche likh kar chalao.";
+    micLabel.textContent="Chrome mein kholo bhai";
+    micSub.textContent="Ya neeche likh kar chalao.";
     speakErrorOnce("nosr","Chrome mein kholo bhai, mic wahi chalega.");
     return;
   }
+  hidePermissionHelp();
   wantListening=true;updateMicUI();
+  if(!pending)micSub.textContent=awake?
+    "Ab command bolo — gaana, Instagram, WhatsApp…":
+    "Allow aaye to Allow dabao, phir “Hello Cheetah” bolo.";
   if(!micGranted&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){
-    micSub.textContent="Mic permission maang raha hun — Allow dabao…";
     navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
       stream.getTracks().forEach(function(t){t.stop();});
-      micGranted=true;startRecognition();
+      micGranted=true;
+      if(!wantListening)return;
+      hidePermissionHelp();updateMicUI();
+      /* mic chhodne ke turant baad recognition pakka chale */
+      setTimeout(startRecognition,200);
     }).catch(function(){
-      wantListening=false;updateMicUI();
-      botText.textContent=pendingQuestion()+"Mic permission band hai — 🔒 dabao → Permissions → Microphone → Allow. Ya neeche likh do.";
-      if(!pending)speakErrorOnce("perm","Mic permission band hai bhai. Upar lock wale nishan se allow kar do.");
+      if(wantListening)showPermissionHelp(true);
     });
   }else startRecognition();
 }
 function stopListening(){
-  wantListening=false;pending=null;clearTimeout(restartTimer);
+  wantListening=false;pending=null;awake=false;clearTimeout(restartTimer);clearTimeout(awakeTimer);
   pauseRecognition();interimText.textContent="";updateMicUI();
+  micSub.textContent="Phir bolo: “Hello Cheetah, gaana bajao”";
 }
 micBtn.addEventListener("click",function(){
   if(wantListening){stopListening();say("Mic band kar diya bhai.");}
   else{actionSlot.innerHTML="";startListening();}
+});
+permBtn.addEventListener("click",function(){
+  actionSlot.innerHTML="";startListening();
 });
 document.addEventListener("visibilitychange",function(){
   if(!document.hidden&&wantListening&&!speaking)scheduleRestart(400);
 });
 
 /* ============ command samajhna ============ */
-function stripWake(raw){
-  return raw.replace(/(hello|helo|हेलो|हैलो)?\s*(cheetah|cheeta|चीता|चिता)\b/i," ")
-            .replace(/^[\s,।.!-]+/,"").trim();
+/* Naam ke saare roop: hello cheetah, हेलो चीता, चीता, cheeta, chita,
+   hello chita, ए चीता, भाई चीता — recognition jo bhi likhe, active ho. */
+function parseWake(raw){
+  var text=String(raw||"").trim()
+    .replace(/(hello|helo)(cheetah|cheeta|chitah|chita)/gi,"$1 $2")
+    .replace(/(हेलो|हैलो)(चीता|चिता)/g,"$1 $2");
+  var m=text.match(/^(?:[\s,।.!?\-]+)?(?:(?:hello|helo|hallo|hi|hey|ae|aye|oye|arre|are|yaar|bhai|suno|हेलो|हैलो|हलो|हाय|अरे|ए|ओ|ओए|यार|भाई|सुनो)[\s,।.!?\-]+){0,3}(cheetah|cheeta|chitah|chita|chitta|cheater|चीता|चिता|चीटाह|चिटा|चीटा|चित्ता)(?=$|[\s,।.!?\-])/i);
+  if(!m)return{found:false,command:text};
+  return{found:true,command:text.slice(m[0].length).replace(/^[\s,।.!?\-]+/,"").trim()};
+}
+function isWakeOnly(cmd){
+  return !cmd||/^(bhai|yaar|suno|bolo|haan|ji|भाई|यार|सुनो|बोलो|हाँ|जी)([\s,।.!?\-]+(bhai|yaar|suno|bolo|haan|ji|भाई|यार|सुनो|बोलो|हाँ|जी))*$/i.test(cmd);
+}
+function activateCheetah(){
+  var wasAwake=awake;
+  awake=true;clearTimeout(awakeTimer);
+  hidePermissionHelp();
+  document.body.classList.add("awake");
+  if(!wasAwake){
+    flashWorking();
+    if(navigator.vibrate)navigator.vibrate([35,40,35]);
+  }
+  updateMicUI();
+  if(!pending)micSub.textContent=wantListening?
+    "Ab command bolo — gaana, Instagram, WhatsApp…":"Mic dabao, phir command bolo.";
+}
+function relaxAwakeSoon(){
+  clearTimeout(awakeTimer);
+  awakeTimer=setTimeout(function(){
+    if(pending||!awake)return;
+    awake=false;updateMicUI();
+    if(wantListening)micSub.textContent="Bina naam ke bhi chalega — “gaana bajao” bolo.";
+  },9000);
 }
 var STOP=["open","khol","kholo","khol do","chalao","chala do","bajao","baja do","play","please","plz",
   "youtube","you tube","song","songs","gaana","gana","gaane","music","video","par","pe","per","mein","me",
   "and","aur","the","a","an","karo","kar do","do","lagao","laga do","sunao","suna do","wala","wali",
-  "खोलो","खोल","चलाओ","बजाओ","गाना","सॉन्ग","पर","पे","में","करो","कर","दो","और","यूट्यूब","सुनाओ","लगाओ"];
+  "hello","cheetah","cheeta","chita","bhai",
+  "खोलो","खोल","चलाओ","बजाओ","गाना","सॉन्ग","पर","पे","में","करो","कर","दो","और","यूट्यूब","सुनाओ","लगाओ",
+  "ओपन","हेलो","चीता","चिता","भाई"];
 function cleanQuery(cmd){
   var out=" "+cmd.toLowerCase()+" ";
   STOP.forEach(function(w){out=out.split(" "+w+" ").join(" ");});
@@ -468,9 +597,22 @@ function chatReply(low){
 function handleCommand(raw){
   raw=String(raw||"").trim();if(!raw)return;
   heardText.textContent=raw;
+  interimText.textContent="";
   actionSlot.innerHTML="";
-  var cmd=stripWake(raw)||raw;
+  var parsed=parseWake(raw);
+  var cmd=parsed.command;
   var low=cmd.toLowerCase();
+
+  /* sirf naam bulaya — turant active, "Haan bhai", aur sunta rahe */
+  if(parsed.found&&isWakeOnly(cmd)){
+    activateCheetah();
+    say(pending?"Haan bhai. "+pendingQuestion():"Haan bhai");
+    if(!wantListening)startListening();else resumeListeningSoon();
+    return;
+  }
+  if(parsed.found)activateCheetah();
+  if(!cmd)cmd=raw,low=cmd.toLowerCase();
+  relaxAwakeSoon();
 
   /* hamesha pehle: chup / mic band / paisa block */
   if(/chup|चुप|shut up|quiet/.test(low)){chup();botText.textContent="Chup ho gaya bhai. 🤫";return;}
@@ -578,20 +720,20 @@ document.querySelectorAll("[data-act]").forEach(function(btn){
   btn.addEventListener("click",function(){
     var act=btn.getAttribute("data-act");
     actionSlot.innerHTML="";flashWorking();
-    if(act==="song"){heardText.textContent="Gaana Bajao 🎵";askSong();}
+    if(act==="song"){heardText.textContent="Gaana Bajao 🎵";activateCheetah();askSong();}
     else if(act==="chat"){
-      heardText.textContent="Baat Karo 💬";pending="chat";
-      say("Haan bhai, bolo?");
+      heardText.textContent="Baat Karo 💬";pending="chat";activateCheetah();
+      say("Haan bhai, bolo?");micSub.textContent="Bolo bhai, sun raha hun.";
       if(!wantListening)startListening();else resumeListeningSoon();
     }
     else if(act==="insta"){
-      heardText.textContent="Instagram 📸";pending="insta";
-      say("Kisko kholun bhai? Naam bolo.");
+      heardText.textContent="Instagram 📸";pending="insta";activateCheetah();
+      say("Kisko kholun bhai? Naam bolo.");micSub.textContent="Naam ya @username bolo…";
       if(!wantListening)startListening();else resumeListeningSoon();
     }
     else if(act==="wa"){
-      heardText.textContent="WhatsApp 🟢";pending="wa";
-      say("Message bolo bhai.");
+      heardText.textContent="WhatsApp 🟢";pending="wa";activateCheetah();
+      say("Message bolo bhai.");micSub.textContent="Message bolo…";
       if(!wantListening)startListening();else resumeListeningSoon();
     }
   });
@@ -605,8 +747,24 @@ $("typeForm").addEventListener("submit",function(e){
   handleCommand(v);
 });
 
+if(window.self!==window.top)
+  permStep3.textContent="Allow na aaye to upar ⋮ dabao → Device permissions → Microphone → Allow karo. Phir mic dabao.";
 updateMicUI();
-if(!SR)micSub.textContent="Mic ke liye Chrome best hai — ya neeche likh kar chalao.";
+if(!SR){
+  micLabel.textContent="Chrome mein kholo bhai";
+  micSub.textContent="Mic ke liye Chrome best hai — ya neeche likh kar chalao.";
+}else if(navigator.permissions&&navigator.permissions.query){
+  navigator.permissions.query({name:"microphone"}).then(function(st){
+    function applyPermissionState(){
+      if(st.state==="denied"&&!wantListening)showPermissionHelp(false);
+      else if(st.state==="granted")hidePermissionHelp();
+      else if(st.state==="prompt"&&!wantListening)
+        micSub.textContent="Mic dabao, Chrome Allow poochhe to Allow dabana.";
+    }
+    applyPermissionState();
+    st.onchange=applyPermissionState;
+  }).catch(function(){});
+}
 })();
 </script>
 </body>
