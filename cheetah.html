@@ -109,6 +109,16 @@ body.awake #heardCard{border-color:var(--lime);box-shadow:0 0 30px rgba(182,255,
   background:var(--lime);color:#0a1400;font-weight:800;font-size:1.35rem;text-decoration:none;
   border-radius:18px;padding:18px;min-height:68px;box-shadow:0 0 28px rgba(182,255,46,.35);text-align:center}
 .big-action:active{transform:scale(.98)}
+button.big-action{width:100%;border:none;font-family:inherit;cursor:pointer}
+.prep-box{margin-top:14px;background:rgba(182,255,46,.12);border:2px solid var(--lime);
+  border-radius:18px;padding:14px 16px}
+.prep-box strong{color:var(--lime);font-size:1.05rem}
+.prep-msg{margin:6px 0 0;font-size:clamp(1.35rem,5.8vw,1.7rem);font-weight:800;line-height:1.25;overflow-wrap:anywhere}
+.prep-note{margin:6px 0 0;color:var(--muted);font-weight:600}
+.prep-copy{width:100%;margin-top:12px;border:none;border-radius:14px;padding:14px;min-height:56px;
+  background:var(--cyan);color:#00222a;font-weight:800;font-size:1.15rem}
+.prep-copy:active{transform:scale(.98)}
+.cam-preview{display:block;width:100%;margin-top:14px;border-radius:18px;border:1px solid var(--line)}
 
 /* 4 big buttons */
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin-top:14px}
@@ -153,7 +163,7 @@ body.awake #heardCard{border-color:var(--lime);box-shadow:0 0 30px rgba(182,255,
   </div>
 
   <h1>HELLO CHEETAH</h1>
-  <p class="tag">Mic dabao, <b>“Hello Cheetah”</b> bolo — kaam ho jayega.</p>
+  <p class="tag">Mic dabao, <b>“Hello Cheetah”</b> bolo — Snapchat, Instagram, gaana, sab chalega.</p>
 
   <div class="mic-zone">
     <button id="micBtn" type="button" aria-label="Mic ON ya OFF karo">
@@ -184,6 +194,7 @@ body.awake #heardCard{border-color:var(--lime);box-shadow:0 0 30px rgba(182,255,
   </div>
 
   <div id="actionSlot"></div>
+  <input id="cameraInput" type="file" accept="image/*" capture="environment" hidden aria-label="Camera se photo lo">
 
   <div class="grid">
     <button class="big song" type="button" data-act="song">🎵 Gaana Bajao<small>YouTube par chalega</small></button>
@@ -207,15 +218,51 @@ var $=function(id){return document.getElementById(id)};
 var heardText=$("heardText"),interimText=$("interimText"),botText=$("botText"),
     actionSlot=$("actionSlot"),micBtn=$("micBtn"),micState=$("micState"),
     micLabel=$("micLabel"),micSub=$("micSub"),chupBtn=$("chupBtn"),
-    permBox=$("permBox"),permBtn=$("permBtn"),permStep3=$("permStep3");
+    permBox=$("permBox"),permBtn=$("permBtn"),permStep3=$("permStep3"),
+    cameraInput=$("cameraInput");
 
 /* ============ haalat (state) ============ */
-var pending=null;            /* "song" | "chat" | "insta" | "wa" — agla jawab kis kaam ka hai */
+var pending=null;            /* song|chat|insta|wa|instaMsg|waMsg|appChoice — agla jawab kis kaam ka hai */
+var pendingName="",pendingMessage="";
 var wantListening=false,recActive=false,speaking=false;
 var awake=false,awakeTimer=null,permissionBlocked=false;
 var langTry="hi-IN",noSpeechCount=0,errorSpoken={};
 var lastSpoken="",lastSpokenAt=0,lastFinal="",lastFinalAt=0;
+var lastCommandKey="",lastCommandAt=0,lastOpenUrl="",lastOpenAt=0;
 var jokeIdx=0,shayariIdx=0,userName="Harshit";
+
+/* App naam ki pehchan sabse pehle — jo app bola, wahi khulega.
+   Recognition ke saare roop: English, Hinglish aur Devanagari. */
+var APPS=[
+  {id:"snapchat",label:"Snapchat",icon:"👻",url:"https://www.snapchat.com/",
+   re:/snap\s*chat|स्नैप\s*चैट|स्नैपचैट/i},
+  {id:"instagram",label:"Instagram",icon:"📸",url:"https://www.instagram.com/",
+   re:/insta\s*gram|इंस्टाग्राम|इंस्टा(?=\s|$)|insta\b/i},
+  {id:"whatsapp",label:"WhatsApp",icon:"🟢",url:"https://wa.me/",
+   re:/whats\s*app|व्हाट्स\s*ऐप|व्हाट्सएप/i},
+  {id:"youtube",label:"YouTube",icon:"▶",url:"https://www.youtube.com/",
+   re:/you\s*tube|यूट्यूब|यू\s*ट्यूब/i},
+  {id:"maps",label:"Maps",icon:"🗺️",url:"https://www.google.com/maps",
+   re:/google\s*maps|maps?\b|मैप्स|मैप(?=\s|$)/i},
+  {id:"google",label:"Google",icon:"🔎",url:"https://www.google.com/",
+   re:/google|गूगल/i},
+  {id:"camera",label:"Camera",icon:"📷",url:"",
+   re:/camera|कैमरा/i}
+];
+function detectApp(cmd){
+  var best=null,bestIdx=Infinity,bestLen=-1,i,m;
+  for(i=0;i<APPS.length;i++){
+    m=String(cmd||"").match(APPS[i].re);
+    if(!m)continue;
+    /* jo app naam pehle bola gaya wahi; barabar jagah par lamba naam
+       (Google Maps mein "google maps", sirf "google" nahi) */
+    if(m.index<bestIdx||(m.index===bestIdx&&m[0].length>bestLen)){
+      best=APPS[i];bestIdx=m.index;bestLen=m[0].length;
+    }
+  }
+  return best;
+}
+function clearPending(){pending=null;pendingName="";pendingMessage="";}
 
 var jokes=[
   "Pappu doctor se: mujhe bhoolne ki bimari hai. Doctor: kab se hai? Pappu: kya kab se hai? 😂",
@@ -280,21 +327,41 @@ function flashWorking(){
   if(navigator.vibrate)navigator.vibrate(50);
 }
 function say(text){botText.textContent=text;speak(text);}
-function openWork(url,buttonLabel){
+function openWork(url,buttonLabel,prepMessage,prepTitle){
+  var now=Date.now();
+  if(url===lastOpenUrl&&now-lastOpenAt<8000)return false; /* wahi cheez dobara nahi khulegi */
+  lastOpenUrl=url;lastOpenAt=now;
   flashWorking();
   var w=null;
   try{w=window.open(url,"_blank","noopener");}catch(e){}
   actionSlot.innerHTML="";
-  if(!w){
+  if(prepMessage){
+    /* message copy-ready dikhao — final send hamesha user khud dabayega */
+    var box=document.createElement("div");box.className="prep-box";
+    var head=document.createElement("strong");
+    head.textContent=prepTitle||"Message taiyaar hai bhai";
+    var msg=document.createElement("p");msg.className="prep-msg";msg.textContent=prepMessage;
+    var note=document.createElement("p");note.className="prep-note";
+    note.textContent="Message copy ho gaya hai — chat mein paste karke khud bhej do.";
+    var copyBtn=document.createElement("button");
+    copyBtn.type="button";copyBtn.className="prep-copy";copyBtn.textContent="📋 Message copy karo";
+    copyBtn.addEventListener("click",function(){
+      copyText(prepMessage);copyBtn.textContent="Copy ho gaya ✅";
+    });
+    box.appendChild(head);box.appendChild(msg);box.appendChild(note);box.appendChild(copyBtn);
+    actionSlot.appendChild(box);
+  }
+  if(!w||prepMessage){
     var a=document.createElement("a");
     a.className="big-action";a.href=url;a.target="_blank";a.rel="noopener";
     a.textContent=buttonLabel||"▶ Khol do bhai";
     actionSlot.appendChild(a);
-    if(window.self===window.top){
-      /* seedha page hai (Chrome/GitHub) — naya tab ruka to usi tab mein khol do, pakka chalega */
+    if(!w&&window.self===window.top){
+      /* seedha page hai (Chrome/GitHub) — naya tab ruka to usi tab mein khol do, pakka chalega.
+         Message wala kaam hai to pehle copy-ready box dikhe, isliye thoda ruk kar. */
       micSub.textContent="Khol raha hun bhai…";
-      setTimeout(function(){window.location.assign(url);},700);
-    }else{
+      setTimeout(function(){window.location.assign(url);},prepMessage?2200:700);
+    }else if(!w){
       micSub.textContent="Upar wala bada button dabao bhai.";
     }
   }
@@ -349,7 +416,8 @@ function bestTranscript(result){
     t=((result[j]&&result[j].transcript)||"").trim();
     if(t)alts.push(t);
   }
-  /* kisi bhi roop mein naam aaya ho to wahi wala chun lo */
+  /* jis roop mein app ka naam saaf aaya ho wahi chun lo — galat app nahi khulega */
+  for(j=0;j<alts.length;j++)if(detectApp(parseWake(alts[j]).command))return alts[j];
   for(j=0;j<alts.length;j++)if(parseWake(alts[j]).found)return alts[j];
   return alts[0]||"";
 }
@@ -376,8 +444,8 @@ function startRecognition(){
           if(r.isFinal){
             if(!t)continue;
             var now=Date.now();
-            if(t===lastFinal&&now-lastFinalAt<2000)continue;
-            lastFinal=t;lastFinalAt=now;noSpeechCount=0;errorSpoken={};
+            if(commandKey(t)===lastFinal&&now-lastFinalAt<4000)continue;
+            lastFinal=commandKey(t);lastFinalAt=now;noSpeechCount=0;errorSpoken={};
             interimText.textContent="";
             handleCommand(t);
           }else interim+=t+" ";
@@ -404,8 +472,10 @@ function speakErrorOnce(key,text){
   errorSpoken[key]=true;say(text);
 }
 function pendingQuestion(){
-  return pending==="song"?"Kaun sa gaana bhai? ":pending==="wa"?"Message bolo bhai. ":
-    pending==="insta"?"Kisko kholun bhai? ":"";
+  return pending==="song"?"Kaun sa gaana bhai? ":
+    pending==="wa"||pending==="waMsg"||pending==="instaMsg"?"Message bolo bhai. ":
+    pending==="insta"?"Kisko kholun bhai? ":
+    pending==="appChoice"?"Instagram par ya WhatsApp par bhai? ":"";
 }
 function onRecError(err){
   if(!wantListening)return;
@@ -469,7 +539,7 @@ function startListening(){
   }else startRecognition();
 }
 function stopListening(){
-  wantListening=false;pending=null;awake=false;clearTimeout(restartTimer);clearTimeout(awakeTimer);
+  wantListening=false;clearPending();awake=false;clearTimeout(restartTimer);clearTimeout(awakeTimer);
   pauseRecognition();interimText.textContent="";updateMicUI();
   micSub.textContent="Phir bolo: “Hello Cheetah, gaana bajao”";
 }
@@ -498,6 +568,19 @@ function parseWake(raw){
 function isWakeOnly(cmd){
   return !cmd||/^(bhai|yaar|suno|bolo|haan|ji|भाई|यार|सुनो|बोलो|हाँ|जी)([\s,।.!?\-]+(bhai|yaar|suno|bolo|haan|ji|भाई|यार|सुनो|बोलो|हाँ|जी))*$/i.test(cmd);
 }
+/* Ek hi command ki pehchan — "Snapchat kholo" aur "snap chat kholo" ek hi hain */
+function commandKey(raw){
+  var cmd=parseWake(String(raw||"")).command.toLowerCase();
+  APPS.forEach(function(app){cmd=cmd.replace(new RegExp(app.re.source,"gi"),app.id);});
+  return cmd.replace(/[.,!?।"'“”‘’]+/g," ").replace(/\s+/g," ").trim();
+}
+/* Nayi command aayi hai ya pichhle sawal ka jawab hai?
+   Nayi command hamesha jeetegi — gaana poochha tha aur "Snapchat kholo"
+   bol diya to Snapchat hi khulega, YouTube par gaana nahi banega. */
+function isFreshCommand(cmd,low){
+  return !!detectApp(cmd)||
+    /gaana|gana|गाना|song|सॉन्ग|music|video|वीडियो|bajao|बजाओ|chalao|चलाओ|play\b|reels|रील|shorts|joke|चुटकुला|shayari|शायरी|scroll|neeche|नीचे|upar|ऊपर|mausam|मौसम|weather|score|स्कोर|news|khabar|खबर|kitne baje|कितने बजे/.test(low);
+}
 function activateCheetah(){
   var wasAwake=awake;
   awake=true;clearTimeout(awakeTimer);
@@ -522,59 +605,231 @@ function relaxAwakeSoon(){
 var STOP=["open","khol","kholo","khol do","chalao","chala do","bajao","baja do","play","please","plz",
   "youtube","you tube","song","songs","gaana","gana","gaane","music","video","par","pe","per","mein","me",
   "and","aur","the","a","an","karo","kar do","do","lagao","laga do","sunao","suna do","wala","wali",
-  "hello","cheetah","cheeta","chita","bhai",
+  "hello","cheetah","cheeta","chita","bhai","ka","ki","ke","ko","snapchat","snap chat","instagram","insta",
+  "whatsapp","whats app","google","maps","map","camera","search","dikhao","batao","rasta","message","bhejo","bhej",
   "खोलो","खोल","चलाओ","बजाओ","गाना","सॉन्ग","पर","पे","में","करो","कर","दो","और","यूट्यूब","सुनाओ","लगाओ",
-  "ओपन","हेलो","चीता","चिता","भाई"];
+  "ओपन","हेलो","चीता","चिता","भाई","का","की","के","को","स्नैपचैट","इंस्टाग्राम","व्हाट्सएप","गूगल","मैप","कैमरा",
+  "दिखाओ","बताओ","रास्ता","मैसेज","भेजो","भेज"];
 function cleanQuery(cmd){
-  var out=" "+cmd.toLowerCase()+" ";
+  var out=" "+String(cmd||"").toLowerCase()+" ";
   STOP.forEach(function(w){out=out.split(" "+w+" ").join(" ");});
   return out.replace(/[.,!?।]+/g," ").replace(/\s+/g," ").trim();
 }
 function playSong(query){
-  pending=null;
-  var url="https://www.youtube.com/results?search_query="+encodeURIComponent(query);
+  clearPending();
   say("Baja diya bhai. 🎵");
   micSub.textContent="YouTube khul raha hai: "+query;
-  openWork(url,"▶ YouTube par gaana chalao");
+  openWork("https://www.youtube.com/results?search_query="+encodeURIComponent(query),
+    "▶ YouTube par gaana chalao");
+}
+function openYouTube(query){
+  clearPending();
+  if(query){
+    say("YouTube par khol diya bhai.");
+    micSub.textContent="YouTube khul raha hai: "+query;
+    openWork("https://www.youtube.com/results?search_query="+encodeURIComponent(query),
+      "▶ YouTube par dekho");
+  }else{
+    say("YouTube khol diya bhai.");
+    openWork("https://www.youtube.com/","▶ YouTube kholo");
+  }
 }
 function askSong(){
-  pending="song";
+  pending="song";pendingName="";pendingMessage="";
   say("Kaun sa gaana bhai?");
   micSub.textContent="Gaane ka naam bolo…";
   if(!wantListening)startListening();else resumeListeningSoon();
 }
+function isUsername(name){
+  return !!name&&name.indexOf(" ")<0&&(/^\@/.test(name)||/[_.\d]/.test(name))&&
+    /^[a-z0-9_.]+$/i.test(name.replace(/^@/,""));
+}
 function openInstagram(name,message){
-  pending=null;
+  clearPending();
   var url,label="📸 Instagram kholo";
-  if(name&&name.indexOf(" ")<0&&(/^\@/.test(name)||/[_.\d]/.test(name))&&/^[a-z0-9_.]+$/i.test(name.replace(/^@/,""))){
+  if(isUsername(name)){
     url="https://ig.me/m/"+encodeURIComponent(name.replace(/^@/,""));
     label="📸 "+name+" ki chat kholo";
   }else if(name){
     url="https://www.instagram.com/explore/search/keyword/?q="+encodeURIComponent(name);
     label="📸 Instagram par "+name+" dekho";
-  }else url="https://www.instagram.com";
-  if(message)copyText(message);
-  say(message?"Message copy kar diya, Instagram khol diya bhai.":"Instagram khol diya bhai.");
-  openWork(url,label);
+  }else url="https://www.instagram.com/";
+  if(message){
+    copyText(message);
+    say("Message taiyaar hai bhai, paste karke bhej do.");
+    micSub.textContent=name?("Instagram par "+name+" ko bhejna hai."):"Instagram khul raha hai.";
+    openWork(url,label,message,"📸 Instagram message taiyaar hai");
+  }else{
+    say("Instagram khol diya bhai.");
+    openWork(url,label);
+  }
 }
-function openWhatsApp(message){
-  pending=null;
-  var url="https://wa.me/?text="+encodeURIComponent(message||"Hi bhai, kya haal hai?");
-  say("WhatsApp khol diya bhai, dost chuno aur bhej do.");
-  openWork(url,"🟢 WhatsApp kholo");
+function openWhatsApp(message,name){
+  clearPending();
+  if(message){
+    copyText(message);
+    say("Message taiyaar hai bhai, bhej do.");
+    micSub.textContent=name?("WhatsApp par "+name+" ko bhejna hai."):"WhatsApp khul raha hai.";
+    openWork("https://wa.me/?text="+encodeURIComponent(message),
+      "🟢 WhatsApp par bhejo",message,"🟢 WhatsApp message taiyaar hai");
+  }else{
+    say("WhatsApp khol diya bhai.");
+    openWork("https://wa.me/","🟢 WhatsApp kholo");
+  }
+}
+function openSnapchat(name,message){
+  clearPending();
+  if(message){
+    copyText(message);
+    say("Message taiyaar hai bhai, paste karke bhej do.");
+    micSub.textContent=name?("Snapchat par "+name+" ko bhejna hai."):"Snapchat khul raha hai.";
+    openWork("https://www.snapchat.com/","👻 Snapchat kholo",message,
+      "👻 Snapchat message taiyaar hai");
+  }else{
+    say("Snapchat khol diya bhai.");
+    openWork("https://www.snapchat.com/","👻 Snapchat kholo");
+  }
 }
 function googleSearch(q){
-  pending=null;
-  say("Khol diya bhai.");
+  clearPending();
+  if(!q){say("Google khol diya bhai.");openWork("https://www.google.com/","🔎 Google kholo");return;}
+  say("Google par khol diya bhai.");
+  micSub.textContent="Google par: "+q;
   openWork("https://www.google.com/search?q="+encodeURIComponent(q),"🔎 Google par dekho");
 }
+function openMaps(place,wantsRoute){
+  clearPending();
+  if(place&&wantsRoute){
+    say("Rasta khol diya bhai.");
+    openWork("https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(place),
+      "🗺️ Rasta dekho");
+  }else if(place){
+    say("Maps par khol diya bhai.");
+    openWork("https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(place),
+      "🗺️ Maps par dekho");
+  }else{
+    say("Maps khol diya bhai.");
+    openWork("https://www.google.com/maps","🗺️ Maps kholo");
+  }
+}
+function openCamera(){
+  clearPending();
+  say("Camera khol diya bhai.");
+  micSub.textContent="Camera na khule to bada button dabao.";
+  actionSlot.innerHTML="";
+  var btn=document.createElement("button");
+  btn.type="button";btn.className="big-action";btn.textContent="📷 Camera kholo";
+  btn.addEventListener("click",function(){cameraInput.click();});
+  actionSlot.appendChild(btn);
+  try{cameraInput.click();}catch(e){}
+}
 function messageAfter(cmd){
-  var markers=["message bhejo","msg bhejo","bhej do","bhejo","keh do","bolo","likho","message","भेज दो","भेजो","बोलो","लिखो","मैसेज"];
+  var markers=["message bhejo","msg bhejo","bhej do","bhejo","keh do","bolo","likho","message",
+    "भेज दो","भेजो","कह दो","बोलो","लिखो","मैसेज"];
   var low=cmd.toLowerCase(),best=-1,len=0;
   markers.forEach(function(m){var i=low.lastIndexOf(m);if(i>best){best=i;len=m.length;}});
   if(best<0)return "";
   return cmd.slice(best+len).replace(/^[\s:,-]+/,"")
-            .replace(/^[A-Za-z\u0900-\u097F]+\s+(ko|को)\s+/i,"").trim();
+            .replace(/^[A-Za-z\u0900-\u097F@][\w.\u0900-\u097F]*\s+(ko|को)\s+/i,"").trim();
+}
+function cleanPersonName(name){
+  var drop={pe:1,par:1,per:1,mein:1,me:1,open:1,kholo:1,khol:1,message:1,msg:1,bhejo:1,
+    snapchat:1,instagram:1,insta:1,whatsapp:1,youtube:1,google:1,maps:1,camera:1,
+    "पर":1,"पे":1,"में":1,"खोलो":1,"मैसेज":1,"भेजो":1};
+  var words=String(name||"").trim().split(/\s+/).filter(function(w){
+    return w&&!drop[w.toLowerCase()]&&!detectApp(w);
+  });
+  return words.join(" ").trim();
+}
+function cleanMessageText(text){
+  return String(text||"").trim().replace(/^["'“”‘’]+|["'“”‘’]+$/g,"")
+    .replace(/\s+(bhej do|bhejo|भेज दो|भेजो)$/i,"").trim();
+}
+/* Bande ka naam aur message alag-alag pakdo:
+   "Instagram pe Fazail ko message bhejo hi bhai kya haal hai"
+   "Fazail ko bolo kal cricket khelenge" · "@fazail_malik_00 ko message bhejo hi" */
+function extractPersonMessage(cmd){
+  var token="@?[\\w.\\u0900-\\u097F]+";
+  var namePat="("+token+"(?:\\s+"+token+")?)";
+  var verb="(?:message|msg|मैसेज)?\\s*(?:bhej\\s*do|bhejo|भेज\\s*दो|भेजो|keh\\s*do|कह\\s*दो|bolo|बोलो|likho|लिखो|send\\s*karo|send)";
+  var m=cmd.match(new RegExp("(?:message|msg|मैसेज)\\s*(?:bhej\\s*do|bhejo|भेज\\s*दो|भेजो)\\s+"+namePat+"\\s+(?:ko|को)\\s+(.+)$","i"));
+  if(m)return{name:cleanPersonName(m[1]),message:cleanMessageText(m[2])};
+  m=cmd.match(new RegExp("(?:^|\\s)"+namePat+"\\s+(?:ko|को)\\s+"+verb+"\\s*[:,-]?\\s*(.*)$","i"));
+  if(m)return{name:cleanPersonName(m[1]),message:cleanMessageText(m[2])};
+  m=cmd.match(new RegExp("(?:^|\\s)"+namePat+"\\s+(?:ko|को)\\s+(?:message|msg|मैसेज)\\s*[:,-]?\\s*(.+)$","i"));
+  if(m)return{name:cleanPersonName(m[1]),message:cleanMessageText(m[2])};
+  m=cmd.match(new RegExp("(?:^|\\s)"+namePat+"\\s+(?:ko|को)\\s+(.+?)\\s+(?:bhej\\s*do|bhejo|भेज\\s*दो|भेजो)$","i"));
+  if(m)return{name:cleanPersonName(m[1]),message:cleanMessageText(m[2])};
+  m=cmd.match(new RegExp("(?:pe|par|per|mein|पर|पे|में)\\s+"+namePat+"\\s*(?:kholo|khol do|dekho|dikhao|खोलो|दिखाओ|$)","i"));
+  if(m)return{name:cleanPersonName(m[1]),message:""};
+  return{name:"",message:cleanMessageText(messageAfter(cmd))};
+}
+function hasMessageIntent(low){
+  return /message|msg|मैसेज|bhejo|bhej do|भेजो|भेज दो/.test(low);
+}
+function askMessage(appId,name){
+  pending=appId==="instagram"?"instaMsg":"waMsg";
+  pendingName=name||"";pendingMessage="";
+  say("Message bolo bhai.");
+  micSub.textContent=name?(name+" ko kya bhejun? Bolo…"):"Message bolo…";
+  if(!wantListening)startListening();else resumeListeningSoon();
+}
+/* Jo app bola, wahi khulega — ek command, ek kaam, ek chhoti line */
+function handleAppCommand(app,cmd,low){
+  var pm,q;
+  if(app.id==="snapchat"){
+    pm=extractPersonMessage(cmd);
+    openSnapchat(pm.name,pm.message||null);
+    return;
+  }
+  if(app.id==="instagram"){
+    if(/reels|रील/.test(low)&&!hasMessageIntent(low)){
+      clearPending();say("Reels khol diya bhai.");
+      openWork("https://www.instagram.com/reels/","📸 Reels kholo");return;
+    }
+    pm=extractPersonMessage(cmd);
+    if(pm.message){openInstagram(pm.name,pm.message);return;}
+    if(pm.name&&hasMessageIntent(low)){askMessage("instagram",pm.name);return;}
+    if(pm.name){openInstagram(pm.name,null);return;}
+    if(hasMessageIntent(low)){askMessage("instagram","");return;}
+    openInstagram("",null);
+    return;
+  }
+  if(app.id==="whatsapp"){
+    pm=extractPersonMessage(cmd);
+    if(pm.message){openWhatsApp(pm.message,pm.name);return;}
+    if(pm.name&&hasMessageIntent(low)){askMessage("whatsapp",pm.name);return;}
+    if(hasMessageIntent(low)){askMessage("whatsapp","");return;}
+    openWhatsApp(null,"");
+    return;
+  }
+  if(app.id==="youtube"){
+    if(/shorts/.test(low)){
+      q=cleanQuery(cmd.replace(/shorts|short/gi," "));
+      clearPending();
+      if(q){say("Shorts khol diya bhai.");
+        openWork("https://www.youtube.com/results?search_query="+encodeURIComponent(q+" shorts"),
+          "🎬 Shorts dekho");}
+      else{say("Shorts khol diya bhai.");openWork("https://www.youtube.com/shorts","🎬 Shorts kholo");}
+      return;
+    }
+    q=cleanQuery(cmd);
+    if(q&&( /gaana|gana|गाना|song|सॉन्ग|music|bajao|बजाओ|play\b/.test(low))){playSong(q);return;}
+    if(!q&&/gaana|gana|गाना|song|सॉन्ग|music|video|वीडियो|bajao|बजाओ|play\b|chalao|चलाओ/.test(low)){askSong();return;}
+    openYouTube(q);
+    return;
+  }
+  if(app.id==="maps"){
+    q=cleanQuery(cmd.replace(/google\s*maps|maps?|मैप्स|मैप/gi," "));
+    openMaps(q,/rasta|रास्ता|directions|route/.test(low));
+    return;
+  }
+  if(app.id==="google"){
+    q=cleanQuery(cmd.replace(/google|गूगल/gi," "));
+    googleSearch(q);
+    return;
+  }
+  if(app.id==="camera"){openCamera();return;}
 }
 
 function chatReply(low){
@@ -598,14 +853,16 @@ function handleCommand(raw){
   raw=String(raw||"").trim();if(!raw)return;
   heardText.textContent=raw;
   interimText.textContent="";
-  actionSlot.innerHTML="";
   var parsed=parseWake(raw);
   var cmd=parsed.command;
   var low=cmd.toLowerCase();
 
-  /* sirf naam bulaya — turant active, "Haan bhai", aur sunta rahe */
+  /* sirf naam bulaya — turant active, ek chhoti line, aur sunta rahe */
   if(parsed.found&&isWakeOnly(cmd)){
     activateCheetah();
+    var wakeNow=Date.now();
+    if(lastCommandKey==="__wake__"&&wakeNow-lastCommandAt<4000)return;
+    lastCommandKey="__wake__";lastCommandAt=wakeNow;
     say(pending?"Haan bhai. "+pendingQuestion():"Haan bhai");
     if(!wantListening)startListening();else resumeListeningSoon();
     return;
@@ -620,66 +877,88 @@ function handleCommand(raw){
     stopListening();say("Mic band kar diya bhai.");return;
   }
   if(/upi|phonepe|phone pe|gpay|google pay|paytm|bhim|payment|paisa bhejo|paise bhejo|पैसे भेजो|bank|बैंक|otp|password|पासवर्ड|aadhaar|aadhar|आधार|\bpin\b/.test(low)){
-    pending=null;say("Bhai, paiso wala kaam main nahi karta.");return;
+    clearPending();say("Bhai, paiso wala kaam main nahi karta.");return;
   }
 
-  /* pichhle sawal ka jawab */
-  if(pending==="song"){playSong(cmd);return;}
-  if(pending==="wa"){openWhatsApp(cmd);return;}
-  if(pending==="insta"){openInstagram(cmd.replace(/^@+/,"@"),null);return;}
-  if(pending==="chat"){
-    pending=null;
-    if(!chatReply(low))say("Haan bhai, sun raha hun. Aur batao?");
+  /* wahi command dobara sunai de to dobara kaam nahi, dobara jawab nahi */
+  var key=(pending||"")+"|"+pendingName+"|"+commandKey(raw),now=Date.now();
+  if(key===lastCommandKey&&now-lastCommandAt<8000){
+    micSub.textContent="Wahi command phir suna — dobara nahi khola.";
+    return;
+  }
+  lastCommandKey=key;lastCommandAt=now;
+  actionSlot.innerHTML="";
+
+  /* 1) App ka naam sabse pehle — jo app bola, wahi khulega.
+        Pichhla sawal adhoora ho tab bhi nayi app command hi jeetegi. */
+  var app=detectApp(cmd);
+  if(app){
+    if(pending==="appChoice"&&pendingMessage){
+      var chosenName=pendingName,chosenMsg=pendingMessage;
+      clearPending();
+      if(app.id==="instagram"){openInstagram(chosenName,chosenMsg);return;}
+      if(app.id==="whatsapp"){openWhatsApp(chosenMsg,chosenName);return;}
+      if(app.id==="snapchat"){openSnapchat(chosenName,chosenMsg);return;}
+    }
+    clearPending();
+    handleAppCommand(app,cmd,low);
     return;
   }
 
-  /* sirf naam bulaya */
+  /* 2) Pichhle sawal ka jawab — sirf tab, jab nayi command na ho */
+  if(pending&&!isFreshCommand(cmd,low)){
+    var p=pending,pName=pendingName;
+    if(p==="song"){playSong(cleanQuery(cmd)||cmd);return;}
+    if(p==="wa"||p==="waMsg"){openWhatsApp(cmd,pName);return;}
+    if(p==="insta"){openInstagram(cmd.replace(/^@+/,"@"),null);return;}
+    if(p==="instaMsg"){openInstagram(pName,cmd);return;}
+    if(p==="chat"){
+      clearPending();
+      if(!chatReply(low))say("Haan bhai, sun raha hun. Aur batao?");
+      return;
+    }
+    clearPending();
+  }else if(pending){
+    clearPending(); /* nayi command aayi, purana sawal gaya */
+  }
+
   if(cmd.length<3){say("Haan bhai, bolo?");return;}
 
-  /* Instagram */
-  if(/instagram|इंस्टाग्राम|insta\b/.test(low)){
-    var handle=(cmd.match(/@([\w.]+)/)||[])[1];
-    var msg=messageAfter(cmd);
-    var nameM=cmd.match(/(?:par|pe|पर)\s+([A-Za-z\u0900-\u097F]+)\s+(?:ko|को)/i);
-    if(handle)openInstagram("@"+handle,msg||null);
-    else if(nameM)openInstagram(nameM[1],msg||null);
-    else if(msg)openInstagram("",msg);
-    else openInstagram("",null);
-    return;
-  }
-  /* WhatsApp */
-  if(/whatsapp|व्हाट्सएप|whats app/.test(low)){
-    var wmsg=messageAfter(cmd);
-    if(wmsg)openWhatsApp(wmsg);
-    else{pending="wa";say("Message bolo bhai.");if(!wantListening)startListening();else resumeListeningSoon();}
-    return;
-  }
-  /* Shorts / Reels */
+  /* 3) Reels / Shorts */
   if(/reels|रील/.test(low)){
     say("Reels khol diya bhai.");
     openWork("https://www.instagram.com/reels/","📸 Reels kholo");return;
   }
   if(/shorts|short video/.test(low)){
     var sq=cleanQuery(cmd.replace(/shorts|short/gi," "));
-    if(sq)playSong(sq+" shorts");
+    if(sq){say("Shorts khol diya bhai.");
+      openWork("https://www.youtube.com/results?search_query="+encodeURIComponent(sq+" shorts"),
+        "🎬 Shorts dekho");}
     else{say("Shorts khol diya bhai.");openWork("https://www.youtube.com/shorts","🎬 Shorts kholo");}
     return;
   }
-  /* Gaana / YouTube — English, Hinglish, Hindi sab */
-  var songIntent=/youtube|यूट्यूब|song|gaana|gana|गाना|सॉन्ग|music|bajao|बजाओ|play\b/.test(low);
-  var playIntent=/chalao|चलाओ|chala do/.test(low);
-  if(songIntent||playIntent){
+
+  /* 4) Gaana / video — YouTube sirf tab, jab ye bola ho */
+  if(/song|gaana|gana|गाना|सॉन्ग|music|video|वीडियो|bajao|बजाओ|play\b|chalao|चलाओ|chala do/.test(low)){
     var q=cleanQuery(cmd);
-    if(q){playSong(q);return;}
-    if(/youtube|यूट्यूब/.test(low)&&!songIntent&&!playIntent){/* neeche */}
-    if(/song|gaana|gana|गाना|सॉन्ग|music|bajao|बजाओ|play|chalao|चलाओ/.test(low)){askSong();return;}
-    say("YouTube khol diya bhai.");
-    openWork("https://www.youtube.com","▶ YouTube kholo");
+    if(q)playSong(q);else askSong();
     return;
   }
+
+  /* 5) Bande ko message, par app nahi bola — poochh lo, guess mat karo */
+  var pm=extractPersonMessage(cmd);
+  if((pm.name||pm.message)&&hasMessageIntent(low)){
+    pending="appChoice";pendingName=pm.name;pendingMessage=pm.message;
+    say("Instagram par ya WhatsApp par bhai?");
+    micSub.textContent="App ka naam bolo…";
+    if(!wantListening)startListening();else resumeListeningSoon();
+    return;
+  }
+
   /* scroll */
   if(/scroll|neeche|नीचे/.test(low)){window.scrollBy({top:window.innerHeight*0.8,behavior:"smooth"});say("Neeche kar diya bhai.");return;}
   if(/upar|ऊपर/.test(low)){window.scrollBy({top:-window.innerHeight*0.8,behavior:"smooth"});say("Upar kar diya bhai.");return;}
+
   /* time / date / hisaab */
   if(/time|samay|समय|kitne baje|कितने बजे/.test(low)){
     say("Abhi "+new Date().toLocaleTimeString("hi-IN",{hour:"numeric",minute:"2-digit"})+" baje hain bhai.");return;
@@ -694,25 +973,21 @@ function handleCommand(raw){
       say(nums[0]+" aur "+nums[1]+" ka jawab "+(Math.round(res*100)/100)+" hai bhai.");return;
     }
   }
+
   /* mausam / score / khabar / rasta / search */
-  if(/mausam|मौसम|weather/.test(low)){googleSearch(cleanQuery(cmd.replace(/mausam|मौसम|weather|batao/gi," "))+" weather today");return;}
+  if(/mausam|मौसम|weather/.test(low)){googleSearch(cleanQuery(cmd.replace(/mausam|मौसम|weather/gi," "))+" weather today");return;}
   if(/score|स्कोर/.test(low)){googleSearch("cricket live score today");return;}
   if(/news|khabar|खबर/.test(low)){googleSearch("aaj ki khabar");return;}
-  if(/map|मैप|rasta|रास्ता/.test(low)){
-    var place=cleanQuery(cmd.replace(/map|मैप|rasta|रास्ता|dikhao|batao/gi," "));
-    say("Rasta khol diya bhai.");
-    openWork("https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(place||"Saharanpur"),"🗺️ Rasta dekho");
-    return;
+  if(/rasta|रास्ता/.test(low)){openMaps(cleanQuery(cmd),true);return;}
+  if(/search|सर्च|dhundho/.test(low)){
+    googleSearch(cleanQuery(cmd.replace(/search|सर्च|dhundho/gi," "))||cmd);return;
   }
-  if(/google|search|सर्च|dhundho/.test(low)){
-    var gq=cleanQuery(cmd.replace(/google|search|सर्च|dhundho/gi," "));
-    googleSearch(gq||cmd);return;
-  }
+
   /* baat-cheet */
   if(chatReply(low))return;
-  /* kuch bhi ho — mana kabhi nahi: sawal hai to Google, warna YouTube */
-  if(/\?|kya|kaise|kyun|kab|kahan|kaun|क्या|कैसे|क्यों/.test(low))googleSearch(cmd);
-  else playSong(cmd);
+
+  /* 6) Kuch samajh na aaye to Google search — YouTube kabhi fallback nahi */
+  googleSearch(cmd);
 }
 
 /* ============ 4 bade button — har ek turant kaam kare ============ */
@@ -722,21 +997,33 @@ document.querySelectorAll("[data-act]").forEach(function(btn){
     actionSlot.innerHTML="";flashWorking();
     if(act==="song"){heardText.textContent="Gaana Bajao 🎵";activateCheetah();askSong();}
     else if(act==="chat"){
-      heardText.textContent="Baat Karo 💬";pending="chat";activateCheetah();
+      heardText.textContent="Baat Karo 💬";pending="chat";pendingName="";pendingMessage="";activateCheetah();
       say("Haan bhai, bolo?");micSub.textContent="Bolo bhai, sun raha hun.";
       if(!wantListening)startListening();else resumeListeningSoon();
     }
     else if(act==="insta"){
-      heardText.textContent="Instagram 📸";pending="insta";activateCheetah();
+      heardText.textContent="Instagram 📸";pending="insta";pendingName="";pendingMessage="";activateCheetah();
       say("Kisko kholun bhai? Naam bolo.");micSub.textContent="Naam ya @username bolo…";
       if(!wantListening)startListening();else resumeListeningSoon();
     }
     else if(act==="wa"){
-      heardText.textContent="WhatsApp 🟢";pending="wa";activateCheetah();
+      heardText.textContent="WhatsApp 🟢";pending="wa";pendingName="";pendingMessage="";activateCheetah();
       say("Message bolo bhai.");micSub.textContent="Message bolo…";
       if(!wantListening)startListening();else resumeListeningSoon();
     }
   });
+});
+
+/* Camera se photo aaye to yahi dikha do */
+cameraInput.addEventListener("change",function(){
+  var file=cameraInput.files&&cameraInput.files[0];
+  if(!file)return;
+  actionSlot.innerHTML="";
+  var img=document.createElement("img");
+  img.className="cam-preview";img.alt="Camera se li gayi photo";
+  img.src=URL.createObjectURL(file);
+  actionSlot.appendChild(img);
+  say("Photo mil gaya bhai. 📷");
 });
 
 /* ============ likh kar chalao ============ */
